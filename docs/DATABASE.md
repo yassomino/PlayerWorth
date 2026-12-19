@@ -47,8 +47,10 @@ euros would discard raw output. No fixed scale silently rounds it. Use
 not `Decimal(float)`. Existing binary floating-point inference cannot be made more
 precise by storage; this preserves its decimal representation without further rounding.
 
-Observed values must be finite and nonnegative; predictions must be finite but can
-be negative. Display rounding/clipping is outside this layer. Prediction types are
+Observed values must be finite and nonnegative. Predictions must be finite, and since
+migration `0002` new rows must also be nonnegative (public estimates are floored at
+EUR 0). The constraint is `NOT VALID`, so rows stored before it are left unchanged.
+Display rounding is outside this layer. Prediction types are
 `stored_player`, `simulator`, and `batch_ranking`. Input snapshots preserve the
 features used for each future request, independent of changing season records.
 The seed command generates no predictions; the table starts empty.

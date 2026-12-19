@@ -124,7 +124,12 @@ def test_health_openapi_and_cors(api):
     client, _, _, _, _ = api
     result = client.get("/api/v1/health")
     assert result.status_code == 200
-    assert result.json()["model"] == {"model_name": "fixture", "model_version": "1", "loaded": True}
+    assert result.json()["model"] == {
+        "model_name": "fixture",
+        "model_version": "1",
+        "output_rule": "nonnegative_floor_v1",
+        "loaded": True,
+    }
     spec = client.get("/openapi.json").json()
     assert len(spec["paths"]) == 10
     assert all(path.startswith("/api/v1/") for path in spec["paths"])
@@ -159,12 +164,15 @@ def test_search_pagination_and_detail(api):
     assert client.get("/api/v1/players/999999").status_code == 404
 
 
-def test_prediction_determinism_negative_and_unknown(api):
+def test_prediction_determinism_floored_and_unknown(api):
     client, _, factory, *_ = api
     data = {**INPUT, "goals": 0, "assists": 0, "position": "unseen"}
     first = client.post("/api/v1/predictions", json=data)
     assert first.status_code == 200
-    assert first.json()["predicted_value_eur"] == -24
+    # Raw stub output is -24; public estimates are floored at zero and flagged.
+    assert first.json()["predicted_value_eur"] == 0.0
+    assert first.json()["estimate_floored"] is True
+    assert first.json()["output_rule"] == "nonnegative_floor_v1"
     assert first.json() == client.post("/api/v1/predictions", json=data).json()
     assert client.post("/api/v1/predictions", json={**data, "position": None}).status_code == 200
     with factory() as db:
@@ -210,14 +218,18 @@ def test_player_prediction_and_simulation(api):
     latest = client.get(path + "/prediction").json()
     assert latest["season"] == "2024/25"
     assert latest["observed_value_eur"] == 100
-    assert latest["difference_eur"] == -110
+    # Raw stub estimate is -10, floored to 0 before the gap is computed.
+    assert latest["predicted_value_eur"] == 0.0 and latest["estimate_floored"] is True
+    assert latest["difference_eur"] == -100
     assert client.get(path + "/prediction?season=2023/24").json()["predicted_value_eur"] == 30
     assert client.get(path + "/prediction?season=2020/21").status_code == 404
     assert client.post(path + "/simulate?season=2020/21", json={}).status_code == 404
     simulated = client.post(path + "/simulate", json={"goals": 20}).json()
     assert simulated["baseline"]["inputs"]["goals"] == 1
     assert simulated["simulation"]["inputs"]["goals"] == 20
-    assert simulated["difference_eur"] == 190
+    assert simulated["baseline"]["estimate_floored"] is True
+    assert simulated["simulation"]["estimate_floored"] is False
+    assert simulated["difference_eur"] == 180
     assert len(stub.calls[-1]) == 2
     assert client.post(path + "/simulate", json={"age": None}).status_code == 422
     assert client.post(path + "/simulate", json={"goals_per_90": 1}).status_code == 422
@@ -239,6 +251,7 @@ def test_registry_metadata_is_public(api):
     result = client.get("/api/v1/models/current").json()
     assert result["mae"] == 12.25 and result["evaluation_row_count"] == 3
     assert "temporal out-of-fold" in result["evaluation_method"]
+    assert result["output_rule"] == "nonnegative_floor_v1"
     assert "artifact_path" not in result and "private" not in json.dumps(result)
     assert len(client.get("/api/v1/models").json()) == 1
 
@@ -253,7 +266,8 @@ def test_rankings_order_filter_limit_batch_and_no_writes(api):
     assert result["items"][0]["difference_eur"] == 380
     result = client.get("/api/v1/rankings/overvalued").json()
     assert result["items"][0]["player_id"] == ids[0]
-    assert result["items"][0]["difference_eur"] == -110
+    assert result["items"][0]["difference_eur"] == -100
+    assert result["items"][0]["estimate_floored"] is True
     old = client.get("/api/v1/rankings/undervalued?season=2023/24").json()
     assert old["eligible_rows"] == 1 and old["items"][0]["difference_eur"] == 10
     assert client.get("/api/v1/rankings/undervalued?limit=51").status_code == 422
@@ -275,7 +289,7 @@ def test_explicit_persistence(api):
         assert records[0].id == generic["prediction_id"]
         assert records[0].player_id is None
         assert records[0].input_snapshot == inputs
-        assert records[0].predicted_value_eur == Decimal("-24")
+        assert records[0].predicted_value_eur == Decimal("0")
         assert records[0].model_run.model_name == "fixture"
         assert records[1].id == simulation["prediction_id"]
         assert records[1].input_snapshot["goals"] == 0

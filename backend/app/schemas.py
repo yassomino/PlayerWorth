@@ -6,6 +6,9 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, field_validator
 
 Number = Annotated[float, Field(strict=True, ge=0, allow_inf_nan=False)]
+# Public estimates follow the output rule: never negative, never NaN/inf.
+Estimated = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+FLOORED = "True when the raw model output was below zero and was floored at EUR 0"
 
 
 class Inputs(BaseModel):
@@ -105,9 +108,14 @@ class ModelIdentity(BaseModel):
     model_version: str
 
 
-class Estimate(ModelIdentity):
+class RuleIdentity(ModelIdentity):
+    output_rule: str = Field(description="Rule applied to raw model output")
+
+
+class Estimate(RuleIdentity):
     input: Inputs
-    predicted_value_eur: FiniteFloat
+    predicted_value_eur: Estimated
+    estimate_floored: bool = Field(description=FLOORED)
     prediction_id: int | None = None
 
 
@@ -120,10 +128,11 @@ class PlayerEstimate(Estimate):
 
 class Scenario(BaseModel):
     inputs: Inputs
-    predicted_value_eur: FiniteFloat
+    predicted_value_eur: Estimated
+    estimate_floored: bool = Field(description=FLOORED)
 
 
-class Simulation(ModelIdentity):
+class Simulation(RuleIdentity):
     player_id: int
     season: str
     baseline: Scenario
@@ -144,6 +153,7 @@ class RegisteredModel(ModelIdentity, PublicModel):
 
 
 class CurrentModel(RegisteredModel):
+    output_rule: str
     training_seasons: list[str]
     training_row_count: int
     evaluation_row_count: int
@@ -158,11 +168,12 @@ class RankingItem(BaseModel):
     position: str | None
     season: str
     observed_value_eur: FiniteFloat
-    predicted_value_eur: FiniteFloat
+    predicted_value_eur: Estimated
+    estimate_floored: bool = Field(description=FLOORED)
     difference_eur: FiniteFloat
 
 
-class Ranking(ModelIdentity):
+class Ranking(RuleIdentity):
     season: str
     eligible_rows: int
     excluded_rows: int
@@ -170,7 +181,7 @@ class Ranking(ModelIdentity):
     items: list[RankingItem]
 
 
-class HealthModel(ModelIdentity):
+class HealthModel(RuleIdentity):
     loaded: bool
 
 

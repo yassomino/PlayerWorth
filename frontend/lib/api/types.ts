@@ -51,10 +51,14 @@ export interface ModelInputs {
 export interface ModelIdentity {
   model_name: string;
   model_version: string;
+  /** Rule applied to raw model output, e.g. "nonnegative_floor_v1". */
+  output_rule?: string;
 }
 export interface PredictionResponse extends ModelIdentity {
   input: ModelInputs;
   predicted_value_eur: number;
+  /** True when the raw model output was below zero and was floored at EUR 0. */
+  estimate_floored?: boolean;
   prediction_id: number | null;
 }
 export interface PlayerPrediction extends PredictionResponse {
@@ -68,8 +72,13 @@ export interface SimulationResponse extends ModelIdentity {
   season: string;
   prediction_id: number | null;
   difference_eur: number;
-  baseline: { inputs: ModelInputs; predicted_value_eur: number };
-  simulation: { inputs: ModelInputs; predicted_value_eur: number };
+  baseline: Scenario;
+  simulation: Scenario;
+}
+export interface Scenario {
+  inputs: ModelInputs;
+  predicted_value_eur: number;
+  estimate_floored?: boolean;
 }
 export interface RegisteredModel extends ModelIdentity {
   model_type: string;
@@ -96,6 +105,7 @@ export interface RankingPlayer {
   season: string;
   observed_value_eur: number;
   predicted_value_eur: number;
+  estimate_floored?: boolean;
   difference_eur: number;
 }
 export interface RankingResponse extends ModelIdentity {

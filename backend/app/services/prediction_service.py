@@ -48,12 +48,13 @@ def persist_prediction(
 
 def predict(session: Session, runtime: RuntimeModel, inputs: Inputs, persist: bool) -> dict:
     data = inputs.model_dump()
-    value = runtime.predict([data])[0]
+    [(value, floored)] = runtime.predict_detailed([data])
     prediction_id = persist_prediction(session, runtime, data, value) if persist else None
     return {
         **runtime.identity,
         "input": data,
         "predicted_value_eur": value,
+        "estimate_floored": floored,
         "prediction_id": prediction_id,
     }
 
@@ -63,7 +64,7 @@ def player_prediction(
 ) -> dict:
     row = selected_season(session, player_id, season)
     inputs = season_inputs(row)
-    value = runtime.predict([inputs])[0]
+    [(value, floored)] = runtime.predict_detailed([inputs])
     observed = observed_value(session, row)
     return {
         **runtime.identity,
@@ -71,6 +72,7 @@ def player_prediction(
         "season": row.season,
         "input": inputs,
         "predicted_value_eur": value,
+        "estimate_floored": floored,
         "observed_value_eur": observed,
         "difference_eur": value - float(observed) if observed is not None else None,
     }
@@ -89,7 +91,9 @@ def simulate(
     simulated = Inputs.model_validate(
         {**baseline, **overrides.model_dump(exclude_unset=True)}
     ).model_dump()
-    original, changed = runtime.predict([baseline, simulated])
+    (original, original_floored), (changed, changed_floored) = runtime.predict_detailed(
+        [baseline, simulated]
+    )
     prediction_id = (
         persist_prediction(
             session, runtime, simulated, changed, player_id, observed_value(session, row)
@@ -101,8 +105,16 @@ def simulate(
         **runtime.identity,
         "player_id": player_id,
         "season": row.season,
-        "baseline": {"inputs": baseline, "predicted_value_eur": original},
-        "simulation": {"inputs": simulated, "predicted_value_eur": changed},
+        "baseline": {
+            "inputs": baseline,
+            "predicted_value_eur": original,
+            "estimate_floored": original_floored,
+        },
+        "simulation": {
+            "inputs": simulated,
+            "predicted_value_eur": changed,
+            "estimate_floored": changed_floored,
+        },
         "difference_eur": changed - original,
         "prediction_id": prediction_id,
     }

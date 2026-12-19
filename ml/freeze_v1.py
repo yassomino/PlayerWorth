@@ -109,7 +109,8 @@ def freeze(
         + [
             "All five seasons used for deployment fit; no unseen season remains",
             "EPL only; omitted market/contract/injury/club context; large individual errors",
-            "Raw predictions can be negative; no clipping or confidence scores",
+            "Raw predictions can be negative; public estimates are floored at EUR 0 "
+            "(nonnegative_floor_v1) and flagged; no confidence scores",
         ],
         "rejected_features": {
             "goals_per_90": "MAE worsened in 4/4 folds",

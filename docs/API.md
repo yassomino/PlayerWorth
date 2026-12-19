@@ -187,12 +187,17 @@ evaluation evidence or investment recommendations.
 
 ## Money and model metrics
 
-All public EUR fields use Pydantic `FiniteFloat` and JSON **numbers**, never formatted
-currency strings. Observed PostgreSQL NUMERIC/Decimal values are consciously converted
+All public EUR fields are JSON **numbers**, never formatted currency strings. Gaps and
+observed values use Pydantic `FiniteFloat`; model estimates (`predicted_value_eur`) are
+also constrained to be at least zero. Observed PostgreSQL NUMERIC/Decimal values are consciously converted
 to float at the response boundary for consistency with floating-point ML outputs.
 This sacrifices arbitrary decimal precision in JSON; PostgreSQL history retains
-exact Decimal values. No clipping or display rounding is performed. The frontend
-will format currency. No confidence percentages are supplied.
+exact Decimal values. Estimates follow the output rule `nonnegative_floor_v1`: a
+negative raw model output is returned as `0.0` with `estimate_floored: true`, and gaps
+and ranking order use that floored value. Every estimate response carries
+`estimate_floored`, and the model identity carries `output_rule` (see the Output Rule
+section in `docs/ML_README.md`). No display rounding is performed. The frontend will
+format currency. No confidence percentages are supplied.
 
 `/models/current` returns V1 version 1.0.0, the five features, 2,594 training rows,
 five training seasons and 2,103 temporal OOF evaluation rows. Stored metrics:

@@ -159,6 +159,8 @@ class Prediction(Created, Base):
             "AND predicted_value_eur < 'Infinity'::numeric",
             name="finite_prediction",
         ),
+        # Added NOT VALID in migration 0002, so only rows written after it are checked.
+        CheckConstraint("predicted_value_eur >= 0", name="nonnegative_prediction"),
     )
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     player_id: Mapped[int | None] = mapped_column(ForeignKey("players.id", ondelete="RESTRICT"))

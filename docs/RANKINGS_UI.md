@@ -66,8 +66,9 @@ infinite scrolling or invented total count.
 The prominent disclaimer states that these are analytical model outputs, not
 objective valuations. Final V1 was fitted on all five stored seasons: rankings
 describe known observations and are not unseen-season evaluation. A Model Lab
-link explains that distinction. Negative outputs are displayed as returned; no
-clipping or "correction" occurs in the UI.
+link explains that distinction. The API never returns a negative estimate: raw
+outputs below zero arrive as EUR 0 with `estimate_floored: true`. The UI makes no
+further correction.
 
 Desktop uses a complete table. On phones the same records become readable cards
 with player/club, rank, position, separately labeled observed/model values and

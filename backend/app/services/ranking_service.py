@@ -24,8 +24,8 @@ def rankings(
         eligible.append((row, observed))
         features.append(inputs)
     results = []
-    predictions = runtime.predict(features) if features else []
-    for (row, observed), predicted in zip(eligible, predictions, strict=True):
+    predictions = runtime.predict_detailed(features) if features else []
+    for (row, observed), (predicted, floored) in zip(eligible, predictions, strict=True):
         difference = predicted - float(observed)
         if (positive and difference <= 0) or (not positive and difference >= 0):
             continue
@@ -38,6 +38,7 @@ def rankings(
                 "season": row.season,
                 "observed_value_eur": observed,
                 "predicted_value_eur": predicted,
+                "estimate_floored": floored,
                 "difference_eur": difference,
             }
         )

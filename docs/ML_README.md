@@ -221,6 +221,17 @@ Store:
 - training timestamp
 - Git commit if available
 
+## Output Rule
+
+V1 can produce a negative raw output for very low-value inputs, for example a 37-year-old fullback with 20 minutes. A market value can't be negative, so public estimates follow the rule `nonnegative_floor_v1`:
+
+- `ml.inference.predict_batch` and `predict_player_value` floor raw output at €0 after the finite/shape check.
+- `ml.inference.predict_detailed` returns the floored values plus a mask of rows that were floored.
+- The API returns `estimate_floored` on every estimate and `output_rule` with the model identity. Gaps, ranking order and saved predictions all use the floored value.
+- `predict_batch(..., raw=True)` returns the unmodified output. Training, backtest and evaluation code works on raw outputs, so saved metrics and prediction files are unchanged.
+- The model artifact and its version (`playerworth_v1` 1.0.0) are unchanged. The rule is versioned separately.
+- The `predictions` table rejects negative values for rows written after migration `0002`.
+
 ## Important Rule
 
 Do **not** return arbitrary "confidence = 92%" values. If uncertainty is added later, implement a defensible method such as prediction intervals or calibrated uncertainty.

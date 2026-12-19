@@ -89,11 +89,11 @@ def test_import_rerun_relationships_and_metadata(db_factory, records, metadata):
         assert model.mae == Decimal("10.25") and model.feature_list == metadata["feature_list"]
         assert model.evaluation_method == metadata["evaluation_method"]
         assert session.scalar(select(Club)).badge_url is None
-        assert session.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0001"
+        assert session.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0002"
 
 
-def test_raw_negative_prediction_money_and_relationships(db_factory, records, metadata):
-    value = Decimal("-102108.937500000001")
+def test_prediction_money_precision_and_relationships(db_factory, records, metadata):
+    value = Decimal("102108.937500000001")
     with session_scope(db_factory) as session:
         import_records(session, records, metadata)
         player = session.scalar(select(Player))
@@ -132,8 +132,11 @@ def test_nonnegative_constraints(db_factory, records, metadata, table, column, v
         session.execute(text(f"UPDATE {table} SET {column} = :value"), {"value": value})
 
 
-@pytest.mark.parametrize("observed,kind", [(-1, "simulator"), (0, "invalid")])
-def test_prediction_constraints(db_factory, records, metadata, observed, kind):
+@pytest.mark.parametrize(
+    "predicted,observed,kind",
+    [(1, -1, "simulator"), (1, 0, "invalid"), (-1, 0, "simulator")],
+)
+def test_prediction_constraints(db_factory, records, metadata, predicted, observed, kind):
     with session_scope(db_factory) as session:
         import_records(session, records, metadata)
     with pytest.raises(IntegrityError), session_scope(db_factory) as session:
@@ -142,7 +145,7 @@ def test_prediction_constraints(db_factory, records, metadata, observed, kind):
             Prediction(
                 model_run=model,
                 input_snapshot={},
-                predicted_value_eur=-1,
+                predicted_value_eur=predicted,
                 observed_value_eur=observed,
                 prediction_type=kind,
             )

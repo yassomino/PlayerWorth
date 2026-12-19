@@ -13,8 +13,8 @@ test("signed differences", () => {
   expect(formatDifference(29286296)).toBe("+€29.3M");
   expect(formatDifference(-70381864)).toBe("-€70.4M");
 });
-// Issue #1 / 1.1: formatMoney is shared by estimates and gaps, so a negative
-// model estimate currently renders as a negative market value.
-test("negative estimate renders unguarded (issue #1)", () => {
+// formatMoney also renders gaps, which can be negative. Estimates never are:
+// the API floors them at zero (output rule nonnegative_floor_v1).
+test("negative amounts keep their sign", () => {
   expect(formatMoney(-102108.9375)).toBe("-€102.1K");
 });

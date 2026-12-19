@@ -14,6 +14,10 @@ from .baseline import DEFAULT_OUTPUT
 from .data_pipeline.ingestion import hash_file
 from .xgboost_position import INPUTS
 
+# Public estimates are market values, so they cannot be negative. Raw model output
+# is still available (raw=True) for research and evaluation.
+OUTPUT_RULE = "nonnegative_floor_v1"
+
 
 def validate_inputs(rows) -> pd.DataFrame:
     if isinstance(rows, Mapping):
@@ -64,7 +68,7 @@ def load_model(path: Path | str | None = None):
     return model
 
 
-def predict_batch(rows, *, model=None, model_path: Path | str | None = None) -> np.ndarray:
+def _raw_predictions(rows, model, model_path) -> np.ndarray:
     frame = validate_inputs(rows)
     if model is None:
         model = load_model(model_path)
@@ -72,6 +76,23 @@ def predict_batch(rows, *, model=None, model_path: Path | str | None = None) -> 
     if predictions.shape != (len(frame),) or not np.isfinite(predictions).all():
         raise ValueError("Model returned invalid predictions")
     return predictions
+
+
+def predict_detailed(
+    rows, *, model=None, model_path: Path | str | None = None
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return (public estimates, mask of rows whose raw output was below zero)."""
+    raw = _raw_predictions(rows, model, model_path)
+    # Adding 0.0 turns -0.0 into 0.0 so it never serializes with a sign.
+    return np.maximum(raw, 0.0) + 0.0, raw < 0
+
+
+def predict_batch(
+    rows, *, model=None, model_path: Path | str | None = None, raw: bool = False
+) -> np.ndarray:
+    if raw:
+        return _raw_predictions(rows, model, model_path)
+    return predict_detailed(rows, model=model, model_path=model_path)[0]
 
 
 def predict_player_value(
